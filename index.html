@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Líquidos</title>
+<style>
+  :root {
+    --bg: #0f1b2d;
+    --card: #16273f;
+    --accent: #4fc3f7;
+    --accent2: #7fe0c4;
+    --text: #eaf2f8;
+    --muted: #8fa6bf;
+    --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(180deg, var(--bg) 0%, #0a1320 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px;
+  }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 4px;
+    letter-spacing: 0.5px;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+  .total-card {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    color: #06222b;
+    border-radius: 16px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .total-card .num {
+    font-size: 32px;
+    font-weight: 700;
+  }
+  .total-card .label {
+    font-size: 13px;
+    opacity: 0.85;
+  }
+  .form-card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .form-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  input {
+    flex: 1;
+    background: #0d1c30;
+    border: 1px solid #243a56;
+    border-radius: 10px;
+    padding: 12px;
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+  input[type="number"] { flex: 0 0 90px; }
+  button {
+    border: none;
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-add {
+    width: 100%;
+    background: var(--accent);
+    color: #06222b;
+  }
+  .btn-add:active { opacity: 0.85; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  li.orin {
+    background: #3a2a1c;
+    border: 1px solid #e08c2b;
+  }
+  li.orin .entry-amount { color: #e08c2b; }
+  .entry-info { display: flex; flex-direction: column; }
+  .entry-time {
+    color: var(--accent2);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .entry-name { font-size: 15px; margin-top: 2px; }
+  .entry-amount {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-right: 10px;
+  }
+  .delete-btn {
+    background: transparent;
+    color: var(--danger);
+    font-size: 18px;
+    padding: 4px 8px;
+  }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 30px 10px;
+    font-size: 14px;
+  }
+  .footer-actions {
+    margin-top: 24px;
+    text-align: center;
+  }
+  .btn-clear {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid var(--danger);
+    font-size: 13px;
+    padding: 10px 18px;
+  }
+</style>
+</head>
+<body>
+
+  <h1>💧 Control de Líquidos</h1>
+  <div class="subtitle">Se reinicia cuando lo borres — ideal para usar día a día</div>
+
+  <input type="text" id="dayLabel" placeholder="Ej: Lunes" style="width:100%; margin-bottom:14px; text-align:center; font-weight:600; font-size:16px;" />
+
+  <div class="total-card">
+    <div>
+      <div class="label">Total de hoy</div>
+      <div class="num" id="total">0 ml</div>
+    </div>
+    <div class="label" id="entryCount">0 registros</div>
+  </div>
+
+  <div class="form-card">
+    <div class="form-row">
+      <input type="text" id="itemName" placeholder="Ej: Avena, agua, café..." />
+      <input type="number" id="itemAmount" placeholder="ml" />
+    </div>
+    <div class="form-row">
+      <input type="time" id="itemTime" />
+    </div>
+    <button class="btn-add" onclick="addEntry()">+ Agregar</button>
+  </div>
+
+  <ul id="list"></ul>
+  <div id="emptyMsg" class="empty" style="display:none;">Aún no has agregado nada hoy.</div>
+
+  <div class="footer-actions">
+    <button class="btn-clear" onclick="clearAll()">Borrar todo el día</button>
+  </div>
+
+<script>
+  const STORAGE_KEY = 'liquidos_dia';
+
+  function loadEntries() {
+    const data = localStorage.getItem(STORAGE_KEY);
+    return data ? JSON.parse(data) : [];
+  }
+
+  function saveEntries(entries) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  }
+
+  function formatTime(date) {
+    let h = date.getHours();
+    const m = date.getMinutes().toString().padStart(2, '0');
+    const ampm = h >= 12 ? 'pm' : 'am';
+    h = h % 12;
+    if (h === 0) h = 12;
+    return `${h}:${m} ${ampm}`;
+  }
+
+  function setCurrentTimeField() {
+    const now = new Date();
+    const hh = now.getHours().toString().padStart(2, '0');
+    const mm = now.getMinutes().toString().padStart(2, '0');
+    document.getElementById('itemTime').value = `${hh}:${mm}`;
+  }
+
+  function formatTimeFromInput(value) {
+    const [hStr, mStr] = value.split(':');
+    let h = parseInt(hStr);
+    const m = mStr;
+    const ampm = h >= 12 ? 'pm' : 'am';
+    h = h % 12;
+    if (h === 0) h = 12;
+    return `${h}:${m} ${ampm}`;
+  }
+
+  function addEntry() {
+    const nameInput = document.getElementById('itemName');
+    const amountInput = document.getElementById('itemAmount');
+    const timeInput = document.getElementById('itemTime');
+    const name = nameInput.value.trim();
+    const amount = parseInt(amountInput.value);
+    const timeValue = timeInput.value;
+
+    if (!name || isNaN(amount)) {
+      alert('Escribe el nombre y la cantidad en ml');
+      return;
+    }
+
+    const time = timeValue ? formatTimeFromInput(timeValue) : formatTime(new Date());
+
+    const entries = loadEntries();
+    entries.push({ time, name, amount, id: Date.now() });
+    saveEntries(entries);
+
+    nameInput.value = '';
+    amountInput.value = '';
+    nameInput.focus();
+    setCurrentTimeField();
+    render();
+  }
+
+  function deleteEntry(id) {
+    let entries = loadEntries();
+    entries = entries.filter(e => e.id !== id);
+    saveEntries(entries);
+    render();
+  }
+
+  function clearAll() {
+    if (confirm('¿Borrar todos los registros de hoy?')) {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('liquidos_dia_label');
+      document.getElementById('dayLabel').value = '';
+      render();
+    }
+  }
+
+  function render() {
+    const entries = loadEntries();
+    const list = document.getElementById('list');
+    const emptyMsg = document.getElementById('emptyMsg');
+    list.innerHTML = '';
+
+    if (entries.length === 0) {
+      emptyMsg.style.display = 'block';
+    } else {
+      emptyMsg.style.display = 'none';
+      entries.forEach(e => {
+        const li = document.createElement('li');
+        const isOrin = /or[ií]n/i.test(e.name);
+        if (isOrin) li.classList.add('orin');
+        li.innerHTML = `
+          <div class="entry-info">
+            <span class="entry-time">${e.time}</span>
+            <span class="entry-name">${e.name}</span>
+          </div>
+          <div style="display:flex; align-items:center;">
+            <span class="entry-amount">${e.amount} ml</span>
+            <button class="delete-btn" onclick="deleteEntry(${e.id})">✕</button>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    const total = entries.reduce((sum, e) => sum + e.amount, 0);
+    document.getElementById('total').textContent = total + ' ml';
+    document.getElementById('entryCount').textContent = entries.length + ' registros';
+  }
+
+  document.getElementById('itemAmount').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') addEntry();
+  });
+
+  const dayInput = document.getElementById('dayLabel');
+  dayInput.value = localStorage.getItem('liquidos_dia_label') || '';
+  dayInput.addEventListener('input', () => {
+    localStorage.setItem('liquidos_dia_label', dayInput.value);
+  });
+
+  setCurrentTimeField();
+  render();
+</script>
+
+</body>
+</html>
